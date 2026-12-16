@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeCraftHub – Course Dashboard</title>
+<style>
+  :root {
+    --bg: #f5f7fb; --card: #ffffff; --text: #1f2937; --muted: #6b7280; --border: #e5e7eb;
+    --primary: #4f46e5; --primary-hover: #4338ca; --danger: #dc2626; --danger-hover: #b91c1c;
+    --ns: #6b7280; --ip: #d97706; --done: #059669;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--primary); color: #fff; padding: 1.25rem 2rem; }
+  header h1 { margin: 0; font-size: 1.5rem; }
+  header p { margin: .25rem 0 0; opacity: .85; font-size: .9rem; }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; display: grid; gap: 1.5rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; }
+  .card h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+  .stat .label { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+  .stat .value { font-size: 1.75rem; font-weight: 700; margin-top: .25rem; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
+  input, select, textarea { width: 100%; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+  textarea { resize: vertical; min-height: 70px; }
+  .full { grid-column: 1 / -1; }
+  .actions { display: flex; gap: .5rem; }
+  button { border: none; border-radius: 6px; padding: .55rem 1rem; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-secondary { background: #e5e7eb; color: var(--text); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+  .btn-sm { padding: .35rem .7rem; font-size: .85rem; }
+  .toolbar { display: flex; gap: .75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .toolbar input { flex: 1; min-width: 200px; }
+  .toolbar select { width: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .7rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  td.desc { color: var(--muted); max-width: 320px; }
+  .badge { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 600; color: #fff; white-space: nowrap; }
+  .badge.ns { background: var(--ns); } .badge.ip { background: var(--ip); } .badge.done { background: var(--done); }
+  .empty, .loading { text-align: center; color: var(--muted); padding: 2rem; }
+  .error-text { color: var(--danger); font-size: .85rem; margin-top: .5rem; }
+  #toast { position: fixed; right: 1.5rem; bottom: 1.5rem; padding: .8rem 1.2rem; border-radius: 8px; color: #fff; font-weight: 600;
+           opacity: 0; transform: translateY(10px); transition: all .25s; pointer-events: none; max-width: 400px; }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.success { background: var(--done); } #toast.error { background: var(--danger); }
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    form { grid-template-columns: 1fr; }
+    td.desc { display: none; } th.desc { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>CodeCraftHub</h1>
+  <p>Personalized learning dashboard: manage your courses</p>
+</header>
+
+<main>
+  <section class="stats" aria-label="Course statistics">
+    <div class="stat"><div class="label">Total</div><div class="value" id="stat-total">–</div></div>
+    <div class="stat"><div class="label">Not Started</div><div class="value" id="stat-ns" style="color:var(--ns)">–</div></div>
+    <div class="stat"><div class="label">In Progress</div><div class="value" id="stat-ip" style="color:var(--ip)">–</div></div>
+    <div class="stat"><div class="label">Completed</div><div class="value" id="stat-done" style="color:var(--done)">–</div></div>
+  </section>
+
+  <section class="card">
+    <h2 id="form-title">Add a new course</h2>
+    <form id="course-form" novalidate>
+      <input type="hidden" id="course-id">
+      <div>
+        <label for="name">Course name *</label>
+        <input id="name" maxlength="100" required placeholder="e.g. JavaScript Fundamentals">
+      </div>
+      <div>
+        <label for="target_date">Target date *</label>
+        <input id="target_date" type="date" required>
+      </div>
+      <div class="full">
+        <label for="description">Description *</label>
+        <textarea id="description" maxlength="500" required placeholder="What will you learn?"></textarea>
+      </div>
+      <div>
+        <label for="status">Status *</label>
+        <select id="status" required>
+          <option>Not Started</option>
+          <option>In Progress</option>
+          <option>Completed</option>
+        </select>
+      </div>
+      <div class="full">
+        <div class="actions">
+          <button type="submit" class="btn-primary" id="submit-btn">Add course</button>
+          <button type="button" class="btn-secondary" id="cancel-btn" hidden>Cancel edit</button>
+        </div>
+        <div class="error-text" id="form-error" role="alert"></div>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Your courses</h2>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search by name or description…" aria-label="Search courses">
+      <select id="filter-status" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option>Not Started</option>
+        <option>In Progress</option>
+        <option>Completed</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th class="desc">Description</th><th>Target date</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="course-rows"><tr><td colspan="5" class="loading">Loading courses…</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  // Change this if your backend runs on a different host or port.
+  const API_BASE_URL = 'http://localhost:5000/api/courses';
+
+  const $ = (id) => document.getElementById(id);
+  const form = $('course-form');
+  let toastTimer;
+
+  // Escape API data before putting it into HTML, so a course name can't inject markup.
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function showToast(message, type = 'success') {
+    const t = $('toast');
+    t.textContent = message;
+    t.className = `show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.className = ''), 3000);
+  }
+
+  // Wraps fetch: parses JSON and turns API errors into thrown Errors with a readable message.
+  async function api(path = '', options = {}) {
+    let res;
+    try {
+      res = await fetch(API_BASE_URL + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    } catch {
+      throw new Error(`Cannot reach the API at ${API_BASE_URL}. Is the backend running?`);
+    }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body.success === false) {
+      const details = Array.isArray(body.details) ? ': ' + body.details.join('; ') : '';
+      throw new Error((body.error || `Request failed (${res.status})`) + details);
+    }
+    return body;
+  }
+
+  const badgeClass = { 'Not Started': 'ns', 'In Progress': 'ip', 'Completed': 'done' };
+
+  function renderRows(courses) {
+    const rows = $('course-rows');
+    if (!courses.length) {
+      rows.innerHTML = '<tr><td colspan="5" class="empty">No courses found. Add your first course above.</td></tr>';
+      return;
+    }
+    rows.innerHTML = courses.map((c) => `
+      <tr>
+        <td><strong>${escapeHtml(c.name)}</strong></td>
+        <td class="desc">${escapeHtml(c.description)}</td>
+        <td style="white-space:nowrap">${escapeHtml(c.target_date)}</td>
+        <td><span class="badge ${badgeClass[c.status] || 'ns'}">${escapeHtml(c.status)}</span></td>
+        <td class="actions">
+          <button class="btn-secondary btn-sm" data-action="edit" data-id="${c.id}">Edit</button>
+          <button class="btn-danger btn-sm" data-action="delete" data-id="${c.id}">Delete</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  let allCourses = [];
+
+  async function loadCourses() {
+    const params = new URLSearchParams();
+    if ($('search').value.trim()) params.set('search', $('search').value.trim());
+    if ($('filter-status').value) params.set('status', $('filter-status').value);
+    const qs = params.toString() ? `?${params}` : '';
+    try {
+      const [list, stats] = await Promise.all([api(qs), api('/stats')]);
+      allCourses = list.data;
+      renderRows(allCourses);
+      const s = stats.data;
+      $('stat-total').textContent = s.total;
+      $('stat-ns').textContent = s.byStatus['Not Started'];
+      $('stat-ip').textContent = s.byStatus['In Progress'];
+      $('stat-done').textContent = s.byStatus['Completed'];
+    } catch (err) {
+      $('course-rows').innerHTML = `<tr><td colspan="5" class="empty">${escapeHtml(err.message)}</td></tr>`;
+      showToast(err.message, 'error');
+    }
+  }
+
+  function resetForm() {
+    form.reset();
+    $('course-id').value = '';
+    $('form-title').textContent = 'Add a new course';
+    $('submit-btn').textContent = 'Add course';
+    $('cancel-btn').hidden = true;
+    $('form-error').textContent = '';
+  }
+
+  function startEdit(id) {
+    const c = allCourses.find((x) => x.id === id);
+    if (!c) return;
+    $('course-id').value = c.id;
+    $('name').value = c.name;
+    $('description').value = c.description;
+    $('target_date').value = c.target_date;
+    $('status').value = c.status;
+    $('form-title').textContent = `Edit course: ${c.name}`;
+    $('submit-btn').textContent = 'Save changes';
+    $('cancel-btn').hidden = false;
+    $('form-error').textContent = '';
+    form.scrollIntoView({ behavior: 'smooth' });
+    $('name').focus();
+  }
+
+  // Client-side check mirrors the API rules so users get instant feedback; the API still validates.
+  function validateForm(data) {
+    const errors = [];
+    if (!data.name) errors.push('Course name is required');
+    if (!data.description) errors.push('Description is required');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data.target_date)) errors.push('Target date is required');
+    if (!badgeClass[data.status]) errors.push('Status is invalid');
+    return errors;
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = {
+      name: $('name').value.trim(),
+      description: $('description').value.trim(),
+      target_date: $('target_date').value,
+      status: $('status').value,
+    };
+    const errors = validateForm(data);
+    if (errors.length) { $('form-error').textContent = errors.join('. '); return; }
+
+    const id = $('course-id').value;
+    const btn = $('submit-btn');
+    btn.disabled = true;
+    try {
+      if (id) {
+        await api(`/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+        showToast('Course updated');
+      } else {
+        await api('', { method: 'POST', body: JSON.stringify(data) });
+        showToast('Course added');
+      }
+      resetForm();
+      await loadCourses();
+    } catch (err) {
+      $('form-error').textContent = err.message;
+      showToast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('cancel-btn').addEventListener('click', resetForm);
+
+  $('course-rows').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    if (btn.dataset.action === 'edit') return startEdit(id);
+
+    const course = allCourses.find((c) => c.id === id);
+    if (!confirm(`Delete "${course ? course.name : 'this course'}"? This cannot be undone.`)) return;
+    btn.disabled = true;
+    try {
+      await api(`/${id}`, { method: 'DELETE' });
+      showToast('Course deleted');
+      if (String(id) === $('course-id').value) resetForm();
+      await loadCourses();
+    } catch (err) {
+      showToast(err.message, 'error');
+      btn.disabled = false;
+    }
+  });
+
+  let searchTimer;
+  $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadCourses, 300); });
+  $('filter-status').addEventListener('change', loadCourses);
+
+  loadCourses();
+</script>
+</body>
+</html>
